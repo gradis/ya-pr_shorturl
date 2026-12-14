@@ -96,3 +96,18 @@ func TestAuthenticationRejectsInvalidCookie(t *testing.T) {
 		t.Fatal("expected authentication middleware to abort the request")
 	}
 }
+
+func TestCookieSecurity(t *testing.T) {
+	router := gin.New()
+	router.Use(Authentication("test"))
+	router.GET("/", func(c *gin.Context) { c.Status(http.StatusOK) })
+	for _, scheme := range []string{"http", "https"} {
+		req := httptest.NewRequest(http.MethodGet, scheme+"://localhost/", nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		cookies := rec.Result().Cookies()
+		if len(cookies) != 1 || !cookies[0].HttpOnly || cookies[0].Secure != (scheme == "https") {
+			t.Fatalf("%s: unexpected cookie attributes", scheme)
+		}
+	}
+}
