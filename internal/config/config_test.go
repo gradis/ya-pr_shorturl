@@ -46,3 +46,24 @@ func TestAuditConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestHTTPS(t *testing.T) {
+	for _, tc := range []struct {
+		env  string
+		args []string
+		want bool
+	}{
+		{"", nil, false}, {"", []string{"-s"}, true}, {"true", nil, true}, {"false", []string{"-s"}, false},
+	} {
+		t.Run(tc.env, func(t *testing.T) {
+			old, args := flag.CommandLine, os.Args
+			t.Cleanup(func() { flag.CommandLine, os.Args = old, args })
+			flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
+			os.Args = append([]string{"test"}, tc.args...)
+			t.Setenv("ENABLE_HTTPS", tc.env)
+			if got := Parse().EnableHTTPS; got != tc.want {
+				t.Fatalf("HTTPS = %v", got)
+			}
+		})
+	}
+}

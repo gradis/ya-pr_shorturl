@@ -320,3 +320,12 @@ go tool cover -func=/tmp/shorturl-iter20-coverage.out
 ```sh
 go build -ldflags "-X main.buildVersion=v1.0 -X main.buildDate=$(date -u +%F) -X main.buildCommit=$(git rev-parse --short HEAD)" -o cmd/shortener/shortener ./cmd/shortener
 ```
+
+## HTTPS — инкремент 24
+
+Для локальной разработки запустите `go run ./cmd/shortener -s -b https://localhost:8080`.
+Сервер создаёт самоподписанный сертификат для localhost и loopback-адресов на
+24 часа и хранит ключ только в памяти. После перезапуска сертификат меняется.
+Переменная `ENABLE_HTTPS=true` также включает TLS. По умолчанию используется HTTP.
+Для секрета подписи cookie вместо прежнего `-s` используйте `-auth-secret`
+или `AUTH_SECRET`.
