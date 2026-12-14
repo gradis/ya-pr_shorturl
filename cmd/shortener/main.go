@@ -15,6 +15,7 @@ import (
 )
 
 func main() {
+	printBuildInfo()
 	logg, err := logger.New()
 	if err != nil {
 		panic(err)

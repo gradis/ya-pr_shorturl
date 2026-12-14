@@ -311,3 +311,12 @@ go tool cover -func=/tmp/shorturl-iter20-coverage.out
 вызывает `obj.Reset()` перед возвратом в пул. После возврата объект может
 сразу получить другая горутина. Повторное использование конкретного
 экземпляра не гарантируется. Проверка — `go test -race ./internal/pool`.
+
+## Сведения о сборке — инкремент 23
+
+При запуске сервер выводит в stdout версию, дату сборки и коммит.
+Каждое пропущенное значение отображается как `N/A`. Пример сборки с метаданными:
+
+```sh
+go build -ldflags "-X main.buildVersion=v1.0 -X main.buildDate=$(date -u +%F) -X main.buildCommit=$(git rev-parse --short HEAD)" -o cmd/shortener/shortener ./cmd/shortener
+```
