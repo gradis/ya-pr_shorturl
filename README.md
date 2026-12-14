@@ -329,3 +329,19 @@ go build -ldflags "-X main.buildVersion=v1.0 -X main.buildDate=$(date -u +%F) -X
 Переменная `ENABLE_HTTPS=true` также включает TLS. По умолчанию используется HTTP.
 Для секрета подписи cookie вместо прежнего `-s` используйте `-auth-secret`
 или `AUTH_SECRET`.
+
+## Конфигурация JSON — инкремент 25
+
+Путь задаётся через `-c config.json`, `-config config.json` или `CONFIG`.
+Непустые переменные окружения приоритетнее явных флагов, затем применяются
+значения JSON и значения по умолчанию. Пример файла:
+
+```json
+{
+  "server_address": "localhost:8080",
+  "base_url": "http://localhost:8080",
+  "file_storage_path": "",
+  "database_dsn": "",
+  "enable_https": false
+}
+```
