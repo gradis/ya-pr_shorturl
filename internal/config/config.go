@@ -2,7 +2,9 @@ package config
 
 import (
 	"flag"
+	"log"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -22,6 +24,8 @@ type Config struct {
 	AuditURL string
 	// AuthSecret — ключ HMAC для подписи и проверки cookie пользователя.
 	AuthSecret string
+	// EnableHTTPS включает TLS.
+	EnableHTTPS bool
 }
 
 // Parse регистрирует флаги в flag.CommandLine и читает аргументы процесса.
@@ -66,7 +70,7 @@ func Parse() *Config {
 
 	flag.StringVar(
 		&cfg.AuthSecret,
-		"s",
+		"auth-secret",
 		cfg.AuthSecret,
 		"authentication cookie signing secret",
 	)
@@ -74,7 +78,15 @@ func Parse() *Config {
 	flag.StringVar(&cfg.AuditFile, "audit-file", "", "audit log file path")
 	flag.StringVar(&cfg.AuditURL, "audit-url", "", "audit receiver URL")
 
+	flag.BoolVar(&cfg.EnableHTTPS, "s", false, "enable HTTPS")
 	flag.Parse()
+	if value, ok := lookupNonEmptyEnv("ENABLE_HTTPS"); ok {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			log.Fatal("invalid ENABLE_HTTPS")
+		}
+		cfg.EnableHTTPS = enabled
+	}
 
 	explicit := make(map[string]bool)
 	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
