@@ -292,3 +292,14 @@ read-only HTTP/gzip-потоков и временного пула миграц
 go test -race ./... -coverpkg=./... -coverprofile=/tmp/shorturl-iter20-coverage.out
 go tool cover -func=/tmp/shorturl-iter20-coverage.out
 ```
+
+## Генерация Reset — инкремент 21
+
+Добавьте `// generate:reset` перед объявлением структуры и выполните из корня
+модуля `go run ./cmd/reset`. Команда собирает методы пакета в `reset.gen.go`.
+Пример — `batchShortenRequest` в `internal/handler`. Проверка генератора
+и скомпилированного результата — `go test ./cmd/reset`.
+
+Метод сохраняет ёмкость слайсов, очищает карты и сбрасывает значения по
+ненулевым указателям. Вложенные структуры без метода Reset остаются без
+изменений. Граф указателей при вызове Reset должен быть ациклическим.
