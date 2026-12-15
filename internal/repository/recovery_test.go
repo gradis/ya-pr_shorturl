@@ -57,6 +57,8 @@ func TestPostgresCancellation(t *testing.T) {
 		}
 	}
 	check(r.Ping(ctx))
+	_, _, statsErr := r.Stats(ctx)
+	check(statsErr)
 	_, err = r.SaveURL(ctx, "a", "https://example.org")
 	check(err)
 	_, err = r.SaveBatch(ctx, []URLRecord{{ID: "a"}})
@@ -71,5 +73,29 @@ func TestPostgresCancellation(t *testing.T) {
 	}
 	if !isUniqueViolation(&pgconn.PgError{Code: "23505"}) || isUniqueViolation(&pgconn.PgError{Code: "23503"}) {
 		t.Fatal("wrong constraint error classification")
+	}
+}
+
+func TestFileStatsAfterReopen(t *testing.T) {
+	path := t.TempDir() + "/store"
+	r, err := NewFileRepository(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = r.SaveBatch(t.Context(), []URLRecord{{ID: "a", OriginalURL: "A", UserID: "u"}, {ID: "b", OriginalURL: "B", UserID: "v"}, {ID: "c", OriginalURL: "C"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DeleteBatch(t.Context(), []URLDeleteRecord{{ID: "a", UserID: "u"}}); err != nil {
+		t.Fatal(err)
+	}
+	r.Close()
+	r, err = NewFileRepository(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if urls, users, err := r.Stats(t.Context()); err != nil || urls != 3 || users != 2 {
+		t.Fatalf("stats %d %d %v", urls, users, err)
 	}
 }

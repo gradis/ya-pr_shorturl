@@ -1,4 +1,5 @@
 {
+  "trusted_subnet": "",
   "server_address": "localhost:8080",
   "base_url": "",
   "file_storage_path": "",

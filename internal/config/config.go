@@ -13,6 +13,8 @@ import (
 
 // Config содержит настройки HTTP-сервера, хранилища, аутентификации и аудита.
 type Config struct {
+	// TrustedSubnet задаёт разрешённую подсеть для статистики.
+	TrustedSubnet string `json:"trusted_subnet"`
 	// ServerAddress — адрес прослушивания HTTP-сервера.
 	ServerAddress string `json:"server_address"`
 	// BaseURL — базовый URL для формирования коротких ссылок.
@@ -55,6 +57,7 @@ func parse(fs *flag.FlagSet, args []string) (*Config, error) {
 		{"d", "DATABASE_DSN", "database DSN", &cfg.DatabaseDSN},
 		{"auth-secret", "AUTH_SECRET", "cookie signing secret", &cfg.AuthSecret},
 		{"audit-file", "AUDIT_FILE", "audit log file", &cfg.AuditFile},
+		{"t", "TRUSTED_SUBNET", "trusted subnet CIDR", &cfg.TrustedSubnet},
 		{"audit-url", "AUDIT_URL", "audit receiver URL", &cfg.AuditURL},
 		{"tls-cert", "TLS_CERT_FILE", "TLS certificate PEM", &cfg.TLSCertFile},
 		{"tls-key", "TLS_KEY_FILE", "TLS private key PEM", &cfg.TLSKeyFile},

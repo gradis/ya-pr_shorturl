@@ -15,6 +15,7 @@ import (
 type storage interface {
 	service.URLRepository
 	handler.DatabasePinger
+	handler.StatsReader
 	Close()
 }
 
