@@ -310,6 +310,7 @@ func (r *FileRepository) loadJSONRecords(data []byte) error {
 			ID:          record.ShortURL,
 			OriginalURL: record.OriginalURL,
 			UserID:      record.UserID,
+			IsDeleted:   record.IsDeleted,
 		}
 		r.originalIDs[record.OriginalURL] = record.ShortURL
 	}
