@@ -14,6 +14,10 @@ import (
 )
 
 func serve(server *http.Server, secure bool) error {
+	server.Protocols = new(http.Protocols)
+	server.Protocols.SetHTTP1(true)
+	server.Protocols.SetHTTP2(secure)
+	server.Protocols.SetUnencryptedHTTP2(!secure)
 	if !secure {
 		return server.ListenAndServe()
 	}

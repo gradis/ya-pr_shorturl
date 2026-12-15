@@ -94,7 +94,7 @@ func main() {
 		c.String(http.StatusBadRequest, "bad request")
 	})
 
-	server := &http.Server{Addr: cfg.ServerAddress, Handler: router, ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: cfg.ServerAddress, Handler: handler.WithGRPC(router, urlService, cfg.AuthSecret), ReadHeaderTimeout: 5 * time.Second}
 	if err := runServer(ctx, server, cfg.EnableHTTPS); err != nil {
 		logg.Fatal(
 			"failed to run HTTP server",
