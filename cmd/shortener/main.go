@@ -78,6 +78,7 @@ func main() {
 	router.Use(gin.Recovery())
 	router.Use(middleware.RequestLogger(logg))
 	router.Use(middleware.Gzip())
+	router.GET("/api/internal/stats", handler.Stats(storage, cfg.TrustedSubnet))
 	router.Use(middleware.Authentication(cfg.AuthSecret))
 
 	router.HandleMethodNotAllowed = true
