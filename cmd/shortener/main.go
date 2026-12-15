@@ -96,8 +96,12 @@ func run(logg *zap.Logger) error {
 		c.String(http.StatusBadRequest, "bad request")
 	})
 
-	server := &http.Server{Addr: cfg.ServerAddress, Handler: router, ReadHeaderTimeout: 5 * time.Second,
+	server := &http.Server{Addr: cfg.ServerAddress, Handler: handler.WithGRPC(router, urlService, cfg.AuthSecret), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	server.Protocols = new(http.Protocols)
+	server.Protocols.SetHTTP1(true)
+	server.Protocols.SetHTTP2(cfg.EnableHTTPS)
+	server.Protocols.SetUnencryptedHTTP2(!cfg.EnableHTTPS)
 	if cfg.EnableHTTPS {
 		server.TLSConfig, err = serverTLS(cfg.TLSCertFile, cfg.TLSKeyFile)
 		if err != nil {

@@ -364,3 +364,25 @@ go run ./cmd/shortener -c config.json
 `TRUSTED_SUBNET` или `trusted_subnet` в JSON. Без корректной подсети доступ
 закрыт. Прокси должен перезаписывать `X-Real-IP` адресом клиента, а прямой
 доступ к серверу следует ограничить, иначе клиент сможет задать заголовок сам.
+
+## gRPC — инкремент 28
+
+HTTP и gRPC используют один адрес `-a`, общую конфигурацию, хранилище
+и сервис ссылок. Без TLS доступны HTTP/1.1 и открытый HTTP/2 (h2c).
+С `-s` используется TLS с HTTP/2. Контракт — [shortener.proto](api/shortener/shortener.proto).
+
+- `ShortenURL` принимает URL и возвращает короткую ссылку, в том числе при повторе.
+- `ExpandURL` принимает короткий идентификатор и возвращает исходный адрес.
+- `ListUserURLs` принимает `google.protobuf.Empty` и возвращает ссылки владельца.
+
+В первом вызове без токена сохраните значение `authorization` из заголовков
+ответа. Далее передавайте его в metadata под тем же ключом. Сервер также
+принимает префикс `Bearer `. Формат подписи совпадает с HTTP-cookie `user_id`.
+При ошибке подписи сервер возвращает `Unauthenticated`.
+
+Для обновления сгенерированного кода выполните из корня проекта:
+
+```sh
+protoc -I. --go_out=paths=source_relative:. --go-grpc_out=paths=source_relative:. api/shortener/shortener.proto
+go test -race ./api/shortener ./internal/handler
+```
