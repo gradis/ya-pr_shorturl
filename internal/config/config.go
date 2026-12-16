@@ -6,14 +6,27 @@ import (
 	"strings"
 )
 
+// Config содержит настройки HTTP-сервера, хранилища, аутентификации и аудита.
 type Config struct {
-	ServerAddress   string
-	BaseURL         string
+	// ServerAddress — адрес прослушивания HTTP-сервера.
+	ServerAddress string
+	// BaseURL — базовый URL для формирования коротких ссылок.
+	BaseURL string
+	// FileStoragePath — путь к файлу хранения ссылок; пустой путь отключает файловое хранение.
 	FileStoragePath string
-	DatabaseDSN     string
-	AuthSecret      string
+	// DatabaseDSN — DSN PostgreSQL; при заданном значении БД имеет приоритет над файлом.
+	DatabaseDSN string
+	// AuditFile — путь к JSON Lines файлу аудита; пустое значение отключает приёмник.
+	AuditFile string
+	// AuditURL — абсолютный HTTP(S) URL приёмника аудита; пустое значение отключает приёмник.
+	AuditURL string
+	// AuthSecret — ключ HMAC для подписи и проверки cookie пользователя.
+	AuthSecret string
 }
 
+// Parse регистрирует флаги в flag.CommandLine и читает аргументы процесса.
+// Явные флаги имеют приоритет над непустыми переменными окружения.
+// Предназначена для однократного вызова при запуске приложения.
 func Parse() *Config {
 	cfg := &Config{
 		ServerAddress:   "localhost:8080",
@@ -58,28 +71,28 @@ func Parse() *Config {
 		"authentication cookie signing secret",
 	)
 
+	flag.StringVar(&cfg.AuditFile, "audit-file", "", "audit log file path")
+	flag.StringVar(&cfg.AuditURL, "audit-url", "", "audit receiver URL")
+
 	flag.Parse()
 
-	if value, ok := lookupNonEmptyEnv("SERVER_ADDRESS"); ok {
-		cfg.ServerAddress = value
+	explicit := make(map[string]bool)
+	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	applyEnv := func(name, key string, target *string) {
+		if explicit[name] {
+			return
+		}
+		if value, ok := lookupNonEmptyEnv(key); ok {
+			*target = value
+		}
 	}
-
-	if value, ok := lookupNonEmptyEnv("BASE_URL"); ok {
-		cfg.BaseURL = value
-	}
-
-	if value, ok := lookupNonEmptyEnv("FILE_STORAGE_PATH"); ok {
-		cfg.FileStoragePath = value
-	}
-
-	if value, ok := lookupNonEmptyEnv("DATABASE_DSN"); ok {
-		cfg.DatabaseDSN = value
-	}
-
-	if value, ok := lookupNonEmptyEnv("AUTH_SECRET"); ok {
-		cfg.AuthSecret = value
-	}
-
+	applyEnv("a", "SERVER_ADDRESS", &cfg.ServerAddress)
+	applyEnv("b", "BASE_URL", &cfg.BaseURL)
+	applyEnv("f", "FILE_STORAGE_PATH", &cfg.FileStoragePath)
+	applyEnv("d", "DATABASE_DSN", &cfg.DatabaseDSN)
+	applyEnv("s", "AUTH_SECRET", &cfg.AuthSecret)
+	applyEnv("audit-file", "AUDIT_FILE", &cfg.AuditFile)
+	applyEnv("audit-url", "AUDIT_URL", &cfg.AuditURL)
 	return cfg
 }
 
