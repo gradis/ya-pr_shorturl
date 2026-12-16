@@ -25,7 +25,7 @@ type Config struct {
 }
 
 // Parse регистрирует флаги в flag.CommandLine и читает аргументы процесса.
-// Непустые переменные окружения переопределяют значения флагов.
+// Явные флаги имеют приоритет над непустыми переменными окружения.
 // Предназначена для однократного вызова при запуске приложения.
 func Parse() *Config {
 	cfg := &Config{
@@ -76,33 +76,23 @@ func Parse() *Config {
 
 	flag.Parse()
 
-	if value, ok := lookupNonEmptyEnv("SERVER_ADDRESS"); ok {
-		cfg.ServerAddress = value
+	explicit := make(map[string]bool)
+	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	applyEnv := func(name, key string, target *string) {
+		if explicit[name] {
+			return
+		}
+		if value, ok := lookupNonEmptyEnv(key); ok {
+			*target = value
+		}
 	}
-
-	if value, ok := lookupNonEmptyEnv("BASE_URL"); ok {
-		cfg.BaseURL = value
-	}
-
-	if value, ok := lookupNonEmptyEnv("FILE_STORAGE_PATH"); ok {
-		cfg.FileStoragePath = value
-	}
-
-	if value, ok := lookupNonEmptyEnv("DATABASE_DSN"); ok {
-		cfg.DatabaseDSN = value
-	}
-
-	if value, ok := lookupNonEmptyEnv("AUTH_SECRET"); ok {
-		cfg.AuthSecret = value
-	}
-
-	if value, ok := lookupNonEmptyEnv("AUDIT_FILE"); ok {
-		cfg.AuditFile = value
-	}
-	if value, ok := lookupNonEmptyEnv("AUDIT_URL"); ok {
-		cfg.AuditURL = value
-	}
-
+	applyEnv("a", "SERVER_ADDRESS", &cfg.ServerAddress)
+	applyEnv("b", "BASE_URL", &cfg.BaseURL)
+	applyEnv("f", "FILE_STORAGE_PATH", &cfg.FileStoragePath)
+	applyEnv("d", "DATABASE_DSN", &cfg.DatabaseDSN)
+	applyEnv("s", "AUTH_SECRET", &cfg.AuthSecret)
+	applyEnv("audit-file", "AUDIT_FILE", &cfg.AuditFile)
+	applyEnv("audit-url", "AUDIT_URL", &cfg.AuditURL)
 	return cfg
 }
 

@@ -29,7 +29,8 @@ func TestAuditConfig(t *testing.T) {
 	}{
 		{name: "disabled"},
 		{name: "flags", args: []string{"--audit-file=events.jsonl", "--audit-url=https://example.com/audit"}, wantFile: "events.jsonl", wantURL: "https://example.com/audit"},
-		{name: "environment overrides flags", args: []string{"--audit-file=flag.jsonl", "--audit-url=https://flag.example"}, fileEnv: "env.jsonl", urlEnv: "https://env.example", wantFile: "env.jsonl", wantURL: "https://env.example"},
+		{name: "flags override environment", args: []string{"--audit-file=flag.jsonl", "--audit-url=https://flag.example"}, fileEnv: "env.jsonl", urlEnv: "https://env.example", wantFile: "flag.jsonl", wantURL: "https://flag.example"},
+		{name: "explicit empty flag", args: []string{"-audit-file="}, fileEnv: "env.jsonl", urlEnv: "https://env.example", wantURL: "https://env.example"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			oldFlags, oldArgs := flag.CommandLine, os.Args

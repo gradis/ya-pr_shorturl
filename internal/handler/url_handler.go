@@ -367,5 +367,5 @@ func (h *URLHandler) auditEvent(c *gin.Context, action, originalURL string) {
 		return
 	}
 	userID, _ := auth.UserIDFromContext(c.Request.Context())
-	h.audit.Notify(context.WithoutCancel(c.Request.Context()), audit.Event{TS: time.Now().Unix(), Action: action, UserID: userID, URL: originalURL})
+	h.audit.Notify(c.Request.Context(), audit.Event{TS: time.Now().Unix(), Action: action, UserID: userID, URL: originalURL})
 }

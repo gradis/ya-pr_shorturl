@@ -33,30 +33,64 @@ type Observer interface {
 	Update(context.Context, Event) error
 }
 
-// Publisher keeps a fixed set of observers registered at startup.
-// A failed observer does not prevent delivery to the remaining observers.
-type Publisher struct {
-	observers []Observer
-	logg      *zap.Logger
+const queueSize = 256
+
+type delivery struct {
+	ctx   context.Context
+	event Event
 }
 
-// NewPublisher фиксирует набор наблюдателей и журнал ошибок доставки.
-// При nil logg используется журнал без вывода; пустой набор допустим.
+// Publisher доставляет события каждому наблюдателю через отдельную очередь.
+type Publisher struct {
+	mu      sync.RWMutex
+	queues  []chan delivery
+	workers sync.WaitGroup
+}
+
+// NewPublisher запускает по одному обработчику на наблюдателя.
+// После завершения публикации вызовите Close.
 func NewPublisher(logg *zap.Logger, observers ...Observer) *Publisher {
 	if logg == nil {
 		logg = zap.NewNop()
 	}
-	return &Publisher{observers: append([]Observer(nil), observers...), logg: logg}
+	p := &Publisher{}
+	for _, observer := range observers {
+		queue := make(chan delivery, queueSize)
+		p.queues = append(p.queues, queue)
+		p.workers.Go(func() {
+			for d := range queue {
+				if err := observer.Update(d.ctx, d.event); err != nil {
+					logg.Error("audit delivery failed", zap.Error(err))
+				}
+			}
+		})
+	}
+	return p
 }
 
-// Notify синхронно передаёт событие каждому наблюдателю.
-// Ошибки записываются в журнал и не прерывают доставку другим наблюдателям.
+// Notify пропускает переполненные очереди, не ожидая освобождения места.
+// Завершение исходного запроса не отменяет доставку.
 func (p *Publisher) Notify(ctx context.Context, event Event) {
-	for _, observer := range p.observers {
-		if err := observer.Update(ctx, event); err != nil {
-			p.logg.Error("audit delivery failed", zap.Error(err))
+	d := delivery{ctx: context.WithoutCancel(ctx), event: event}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	for _, queue := range p.queues {
+		select {
+		case queue <- d:
+		default:
 		}
 	}
+}
+
+// Close прекращает приём событий и ждёт обработки очередей.
+func (p *Publisher) Close() {
+	p.mu.Lock()
+	for _, queue := range p.queues {
+		close(queue)
+	}
+	p.queues = nil
+	p.mu.Unlock()
+	p.workers.Wait()
 }
 
 // FileObserver последовательно добавляет JSON-события в файл аудита.
@@ -79,9 +113,15 @@ func NewFileObserver(path string) (*FileObserver, error) {
 // Update добавляет событие в конец файла отдельной строкой JSON.
 // Контекст не используется для отмены файловой записи.
 func (o *FileObserver) Update(_ context.Context, event Event) error {
+	data, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
 	o.mu.Lock()
-	defer o.mu.Unlock()
-	return json.NewEncoder(o.file).Encode(event)
+	_, err = o.file.Write(data)
+	o.mu.Unlock()
+	return err
 }
 
 // Close закрывает файл аудита. Вызывается после завершения отправки событий.
@@ -98,7 +138,7 @@ type HTTPObserver struct {
 }
 
 // NewHTTPObserver создаёт приёмник для абсолютного HTTP(S) URL.
-// Таймаут запроса — пять секунд; перенаправления и повторные отправки отключены.
+// Таймаут каждой попытки — пять секунд. Перенаправления отключены.
 func NewHTTPObserver(endpoint string) (*HTTPObserver, error) {
 	parsed, err := url.Parse(endpoint)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
@@ -111,25 +151,40 @@ func NewHTTPObserver(endpoint string) (*HTTPObserver, error) {
 }
 
 // Update отправляет событие методом POST с Content-Type application/json.
-// Учитывает отмену контекста; статус вне диапазона 2xx считается ошибкой.
+// При сетевой ошибке или ответе 5xx повторяет запрос через 100 и 200 мс.
 func (o *HTTPObserver) Update(ctx context.Context, event Event) error {
 	body, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
+	const maxAttempts = 3
+	for attempt := 1; ; attempt++ {
+		retry, err := o.send(ctx, body)
+		if !retry || attempt == maxAttempts {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond << (attempt - 1)):
+		}
+	}
+}
+
+func (o *HTTPObserver) send(ctx context.Context, body []byte) (bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, o.url, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return false, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := o.client.Do(req)
 	if err != nil {
-		return err
+		return true, err
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("audit server returned status %d", resp.StatusCode)
+		return resp.StatusCode >= 500 && resp.StatusCode < 600, fmt.Errorf("audit server returned status %d", resp.StatusCode)
 	}
-	return nil
+	return false, nil
 }

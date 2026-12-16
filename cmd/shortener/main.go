@@ -58,6 +58,7 @@ func main() {
 		observers = append(observers, httpObserver)
 	}
 	publisher := audit.NewPublisher(logg, observers...)
+	defer publisher.Close()
 	urlHandler := handler.NewURLHandler(urlService, logg, publisher)
 	pingHandler := handler.NewPingHandler(storage, logg)
 

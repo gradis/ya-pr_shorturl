@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 type observerFunc func(context.Context, Event) error
@@ -27,6 +29,7 @@ func TestPublisherContinuesAfterFailure(t *testing.T) {
 		return nil
 	}))
 	p.Notify(context.Background(), want)
+	p.Close()
 	if !called {
 		t.Fatal("second observer was not notified")
 	}
@@ -107,5 +110,74 @@ func TestHTTPObserver(t *testing.T) {
 		if _, err := NewHTTPObserver(endpoint); err == nil {
 			t.Errorf("accepted %q", endpoint)
 		}
+	}
+}
+
+func TestPublisherIsolatesSlowObserver(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	fast := make(chan int64, 1)
+	var received int
+	p := NewPublisher(nil, observerFunc(func(context.Context, Event) error {
+		if received == 0 {
+			close(started)
+		}
+		<-release
+		received++
+		return nil
+	}), observerFunc(func(ctx context.Context, e Event) error {
+		if ctx.Err() != nil {
+			t.Error(ctx.Err())
+		}
+		fast <- e.TS
+		return nil
+	}))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := range queueSize + 2 {
+			p.Notify(ctx, Event{TS: int64(i)})
+			if i == 0 {
+				<-started
+			}
+			if <-fast != int64(i) {
+				t.Error("wrong delivery order")
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		close(release)
+		t.Fatal("slow observer blocked delivery")
+	}
+	close(release)
+	p.Close()
+	if received != queueSize+1 {
+		t.Fatalf("slow observer received %d events", received)
+	}
+}
+
+func TestHTTPRetryPolicy(t *testing.T) {
+	for _, tc := range []struct{ status, attempts int }{{503, 3}, {400, 1}} {
+		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if calls.Add(1) < 3 {
+					w.WriteHeader(tc.status)
+				}
+			}))
+			defer server.Close()
+			o, err := NewHTTPObserver(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = o.Update(context.Background(), Event{})
+			if (err != nil) != (tc.status == 400) || int(calls.Load()) != tc.attempts {
+				t.Fatalf("attempts=%d err=%v", calls.Load(), err)
+			}
+		})
 	}
 }
