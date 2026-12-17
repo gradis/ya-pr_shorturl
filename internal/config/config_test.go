@@ -112,3 +112,22 @@ func TestConfigFile(t *testing.T) {
 		t.Fatal("invalid bool")
 	}
 }
+
+func TestTrustedSubnet(t *testing.T) {
+	path := t.TempDir() + "/config.json"
+	if err := os.WriteFile(path, []byte(`{"trusted_subnet":"10.0.0.0/8"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CONFIG", path)
+	for _, tc := range []struct {
+		env  string
+		args []string
+		want string
+	}{{"", nil, "10.0.0.0/8"}, {"", []string{"-t", "::1/128"}, "::1/128"}, {"127.0.0.1/32", []string{"-t", "::1/128"}, "::1/128"}} {
+		t.Setenv("TRUSTED_SUBNET", tc.env)
+		cfg, err := parse(flag.NewFlagSet("test", flag.ContinueOnError), tc.args)
+		if err != nil || cfg.TrustedSubnet != tc.want {
+			t.Fatalf("expected %s, got %+v %v", tc.want, cfg, err)
+		}
+	}
+}

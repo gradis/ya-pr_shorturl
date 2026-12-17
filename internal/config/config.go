@@ -12,6 +12,8 @@ import (
 
 // Config содержит настройки HTTP-сервера, хранилища, аутентификации и аудита.
 type Config struct {
+	// TrustedSubnet задаёт разрешённую подсеть для статистики.
+	TrustedSubnet string `json:"trusted_subnet"`
 	// ServerAddress — адрес прослушивания HTTP-сервера.
 	ServerAddress string `json:"server_address"`
 	// BaseURL — базовый URL для формирования коротких ссылок.
@@ -51,6 +53,7 @@ func parse(fs *flag.FlagSet, args []string) (*Config, error) {
 	fs.StringVar(&cfg.AuthSecret, "auth-secret", cfg.AuthSecret, "authentication cookie signing secret")
 	fs.StringVar(&cfg.AuditFile, "audit-file", "", "audit log file path")
 	fs.StringVar(&cfg.AuditURL, "audit-url", "", "audit receiver URL")
+	fs.StringVar(&cfg.TrustedSubnet, "t", "", "trusted subnet CIDR")
 	fs.BoolVar(&cfg.EnableHTTPS, "s", false, "enable HTTPS")
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -75,7 +78,8 @@ func parse(fs *flag.FlagSet, args []string) (*Config, error) {
 	for k, target := range map[string]*string{
 		"SERVER_ADDRESS": &cfg.ServerAddress, "BASE_URL": &cfg.BaseURL,
 		"FILE_STORAGE_PATH": &cfg.FileStoragePath, "DATABASE_DSN": &cfg.DatabaseDSN,
-		"AUTH_SECRET": &cfg.AuthSecret, "AUDIT_FILE": &cfg.AuditFile, "AUDIT_URL": &cfg.AuditURL,
+		"TRUSTED_SUBNET": &cfg.TrustedSubnet,
+		"AUTH_SECRET":    &cfg.AuthSecret, "AUDIT_FILE": &cfg.AuditFile, "AUDIT_URL": &cfg.AuditURL,
 	} {
 		if value, ok := lookupNonEmptyEnv(k); ok {
 			*target = value

@@ -93,7 +93,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration1$ \
               -binary-path=cmd/shortener/shortener
@@ -125,7 +127,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration2$ -source-path=.
 
@@ -155,7 +159,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration3$ -source-path=.
 
@@ -184,7 +190,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           SERVER_PORT=$(random unused-port)
           shortenertest -test.v -test.run=^TestIteration4$ \
@@ -215,7 +223,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           SERVER_PORT=$(random unused-port)
           shortenertest -test.v -test.run=^TestIteration5$ \
@@ -245,7 +255,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration6$ \
               -source-path=.
@@ -272,7 +284,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration7$ \
               -binary-path=cmd/shortener/shortener \
@@ -299,7 +313,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration8$ \
               -binary-path=cmd/shortener/shortener
@@ -324,7 +340,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           TEMP_FILE=$(random tempfile)
           shortenertest -test.v -test.run=^TestIteration9$ \
@@ -351,7 +369,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration10$ \
               -binary-path=cmd/shortener/shortener \
@@ -377,7 +397,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration11$ \
               -binary-path=cmd/shortener/shortener \
@@ -401,7 +423,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration12$ \
               -binary-path=cmd/shortener/shortener \
@@ -424,7 +448,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration13$ \
               -binary-path=cmd/shortener/shortener \
@@ -446,7 +472,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration14$ \
               -binary-path=cmd/shortener/shortener \
@@ -467,7 +495,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration15$ \
               -binary-path=cmd/shortener/shortener \
@@ -487,7 +517,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration16$ \
               -source-path=. \
@@ -504,7 +536,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration17$ \
               -source-path=. \
@@ -520,7 +554,9 @@ jobs:
           github.head_ref == 'iter23' ||
           github.head_ref == 'iter24' ||
           github.head_ref == 'iter25' ||
-          github.head_ref == 'iter26'
+          github.head_ref == 'iter26' ||
+          github.head_ref == 'iter27' ||
+          github.head_ref == 'iter28'
         run: |
           shortenertest -test.v -test.run=^TestIteration18$ \
               -source-path=. \
