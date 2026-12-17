@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gradis/ya-pr_shorturl/internal/audit"
@@ -87,7 +88,8 @@ func main() {
 		c.String(http.StatusBadRequest, "bad request")
 	})
 
-	if err := router.Run(cfg.ServerAddress); err != nil {
+	server := &http.Server{Addr: cfg.ServerAddress, Handler: router, ReadHeaderTimeout: 5 * time.Second}
+	if err := serve(server, cfg.EnableHTTPS); err != nil {
 		logg.Fatal(
 			"failed to run HTTP server",
 			zap.String("server_address", cfg.ServerAddress),
