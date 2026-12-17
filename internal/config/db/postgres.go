@@ -43,7 +43,8 @@ func RunMigrations(dsn string, migrationsPath string) error {
 	}
 
 	sqlDB := stdlib.OpenDB(*cfg.ConnConfig)
-	defer sqlDB.Close()
+	// Migrations report their own errors; the temporary pool is always released.
+	defer func() { _ = sqlDB.Close() }()
 
 	driver, err := postgres.WithInstance(sqlDB, &postgres.Config{})
 	if err != nil {

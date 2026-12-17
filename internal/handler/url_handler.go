@@ -69,6 +69,7 @@ type shortenResponse struct {
 	Result string `json:"result"`
 }
 
+// generate:reset
 type batchShortenRequest struct {
 	CorrelationID string `json:"correlation_id"`
 	OriginalURL   string `json:"original_url"`

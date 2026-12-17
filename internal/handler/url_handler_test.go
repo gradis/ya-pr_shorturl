@@ -1056,7 +1056,11 @@ func TestGzipResponse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create gzip reader: %v", err)
 	}
-	defer gzipReader.Close()
+	defer func() {
+		if err := gzipReader.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 
 	body, err := io.ReadAll(gzipReader)
 	if err != nil {

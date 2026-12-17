@@ -181,7 +181,9 @@ func (o *HTTPObserver) send(ctx context.Context, body []byte) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	defer resp.Body.Close()
+	// The response status determines delivery success; closing its read-only body
+	// must not replace that result with a transport cleanup error.
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return resp.StatusCode >= 500 && resp.StatusCode < 600, fmt.Errorf("audit server returned status %d", resp.StatusCode)
