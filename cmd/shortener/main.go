@@ -47,7 +47,11 @@ func main() {
 		if err != nil {
 			logg.Fatal("failed to initialize file audit", zap.Error(err))
 		}
-		defer fileObserver.Close()
+		defer func() {
+			if err := fileObserver.Close(); err != nil {
+				logg.Error("failed to close file audit", zap.Error(err))
+			}
+		}()
 		observers = append(observers, fileObserver)
 	}
 	if cfg.AuditURL != "" {
