@@ -320,3 +320,34 @@ go tool cover -func=/tmp/shorturl-iter20-coverage.out
 ```sh
 go build -ldflags "-X main.buildVersion=v1.0 -X main.buildDate=$(date -u +%F) -X main.buildCommit=$(git rev-parse --short HEAD)" -o cmd/shortener/shortener ./cmd/shortener
 ```
+
+## HTTPS — инкремент 24
+
+Для локальной разработки запустите `go run ./cmd/shortener -s -b https://localhost:8080`.
+Сервер создаёт самоподписанный сертификат для localhost и loopback-адресов на
+24 часа и хранит ключ только в памяти. После перезапуска сертификат меняется.
+Переменная `ENABLE_HTTPS=true` также включает TLS. По умолчанию используется HTTP.
+Для секрета подписи cookie вместо прежнего `-s` используйте `-auth-secret`
+или `AUTH_SECRET`.
+
+## Конфигурация JSON — инкремент 25
+
+Путь задаётся через `-c config.json`, `-config config.json` или `CONFIG`.
+Непустые переменные окружения приоритетнее явных флагов, затем применяются
+значения JSON и значения по умолчанию. Пример файла:
+
+```json
+{
+  "server_address": "localhost:8080",
+  "base_url": "http://localhost:8080",
+  "file_storage_path": "",
+  "database_dsn": "",
+  "enable_https": false
+}
+```
+
+## Штатная остановка — инкремент 26
+
+При получении `SIGTERM`, `SIGINT` или `SIGQUIT` сервер прекращает принимать
+соединения и ждёт завершения активных HTTP-запросов. Затем сервис обрабатывает
+оставшиеся в очереди удаления и закрывает хранилище.

@@ -2,7 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gradis/ya-pr_shorturl/internal/audit"
@@ -26,6 +30,8 @@ func main() {
 	}()
 
 	cfg := config.Parse()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT, syscall.SIGQUIT)
+	defer stop()
 
 	storage, err := createStorage(
 		context.Background(),
@@ -87,11 +93,31 @@ func main() {
 		c.String(http.StatusBadRequest, "bad request")
 	})
 
-	if err := router.Run(cfg.ServerAddress); err != nil {
+	server := &http.Server{Addr: cfg.ServerAddress, Handler: router, ReadHeaderTimeout: 5 * time.Second}
+	if err := runServer(ctx, server, cfg.EnableHTTPS); err != nil {
 		logg.Fatal(
 			"failed to run HTTP server",
 			zap.String("server_address", cfg.ServerAddress),
 			zap.Error(err),
 		)
+	}
+}
+
+// runServer drains active requests before the caller closes the delete queue and storage.
+func runServer(ctx context.Context, server *http.Server, secure bool) error {
+	done := make(chan error, 1)
+	go func() { done <- serve(server, secure) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		if err := server.Shutdown(context.Background()); err != nil {
+			return err
+		}
+		err := <-done
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
 	}
 }

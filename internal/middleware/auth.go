@@ -18,7 +18,7 @@ func Authentication(secret string) gin.HandlerFunc {
 		userID, err := userIDFromRequest(c.Request, signingKey)
 		switch {
 		case errors.Is(err, http.ErrNoCookie):
-			userID, err = issueAuthenticationCookie(c.Writer, signingKey)
+			userID, err = issueAuthenticationCookie(c.Writer, signingKey, c.Request.TLS != nil)
 			if err != nil {
 				c.AbortWithStatus(http.StatusInternalServerError)
 				return
@@ -47,7 +47,7 @@ func userIDFromRequest(request *http.Request, signingKey []byte) (string, error)
 	return auth.Verify(cookie.Value, signingKey)
 }
 
-func issueAuthenticationCookie(writer http.ResponseWriter, signingKey []byte) (string, error) {
+func issueAuthenticationCookie(writer http.ResponseWriter, signingKey []byte, secure bool) (string, error) {
 	userID, err := auth.NewUserID()
 	if err != nil {
 		return "", err
@@ -63,6 +63,7 @@ func issueAuthenticationCookie(writer http.ResponseWriter, signingKey []byte) (s
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	})
 
