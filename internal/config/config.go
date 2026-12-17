@@ -80,7 +80,9 @@ func Parse() *Config {
 
 	flag.BoolVar(&cfg.EnableHTTPS, "s", false, "enable HTTPS")
 	flag.Parse()
-	if value, ok := lookupNonEmptyEnv("ENABLE_HTTPS"); ok {
+	explicit := make(map[string]bool)
+	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	if value, ok := lookupNonEmptyEnv("ENABLE_HTTPS"); ok && !explicit["s"] {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
 			log.Fatal("invalid ENABLE_HTTPS")
@@ -88,8 +90,6 @@ func Parse() *Config {
 		cfg.EnableHTTPS = enabled
 	}
 
-	explicit := make(map[string]bool)
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
 	applyEnv := func(name, key string, target *string) {
 		if explicit[name] {
 			return
@@ -102,7 +102,7 @@ func Parse() *Config {
 	applyEnv("b", "BASE_URL", &cfg.BaseURL)
 	applyEnv("f", "FILE_STORAGE_PATH", &cfg.FileStoragePath)
 	applyEnv("d", "DATABASE_DSN", &cfg.DatabaseDSN)
-	applyEnv("s", "AUTH_SECRET", &cfg.AuthSecret)
+	applyEnv("auth-secret", "AUTH_SECRET", &cfg.AuthSecret)
 	applyEnv("audit-file", "AUDIT_FILE", &cfg.AuditFile)
 	applyEnv("audit-url", "AUDIT_URL", &cfg.AuditURL)
 	return cfg

@@ -53,7 +53,7 @@ func TestHTTPS(t *testing.T) {
 		args []string
 		want bool
 	}{
-		{"", nil, false}, {"", []string{"-s"}, true}, {"true", nil, true}, {"false", []string{"-s"}, false},
+		{"", nil, false}, {"", []string{"-s"}, true}, {"true", nil, true}, {"false", []string{"-s"}, true},
 	} {
 		t.Run(tc.env, func(t *testing.T) {
 			old, args := flag.CommandLine, os.Args
