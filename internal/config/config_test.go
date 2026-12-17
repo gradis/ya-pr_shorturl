@@ -123,7 +123,7 @@ func TestTrustedSubnet(t *testing.T) {
 		env  string
 		args []string
 		want string
-	}{{"", nil, "10.0.0.0/8"}, {"", []string{"-t", "::1/128"}, "::1/128"}, {"127.0.0.1/32", []string{"-t", "::1/128"}, "127.0.0.1/32"}} {
+	}{{"", nil, "10.0.0.0/8"}, {"", []string{"-t", "::1/128"}, "::1/128"}, {"127.0.0.1/32", []string{"-t", "::1/128"}, "::1/128"}} {
 		t.Setenv("TRUSTED_SUBNET", tc.env)
 		cfg, err := parse(flag.NewFlagSet("test", flag.ContinueOnError), tc.args)
 		if err != nil || cfg.TrustedSubnet != tc.want {
