@@ -65,7 +65,11 @@ func TestFileObserverAppendConcurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	decoder := json.NewDecoder(f)
 	for i := 0; i < 31; i++ {
 		var e Event
