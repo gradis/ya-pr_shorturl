@@ -32,7 +32,8 @@ func Gzip() gin.HandlerFunc {
 				return
 			}
 
-			defer gzReader.Close()
+			// Closing a gzip reader does not close the underlying request body.
+			defer func() { _ = gzReader.Close() }()
 			c.Request.Body = gzReader
 		}
 
