@@ -21,6 +21,14 @@ func TestGenerator(t *testing.T) {
 	}
 	write("model/data.go", `package model
  type List []string
+ type P *P
+ type Numbers []int
+ // generate:reset
+ type Buffer[T ~[]int] struct {
+ Items T
+ Link P
+ N int
+ }
  type plain struct{ N int }
  // generate:reset
  type child struct{ S string }
@@ -42,6 +50,20 @@ func TestGenerator(t *testing.T) {
  `)
 	write("model/data_test.go", `package model
  import "testing"
+ func TestBuffer(t *testing.T) {
+ var b Buffer[Numbers]
+ b.Reset()
+ if b.Items != nil || b.Link != nil { t.Fatal("nil fields changed") }
+ items := make(Numbers, 2, 8)
+ b.Items = items
+ b.Link = &b.Link
+ b.N = 1
+ b.Reset()
+ if len(b.Items) != 0 || cap(b.Items) != cap(items) || &b.Items[:1][0] != &items[0] {
+ t.Fatal("slice storage was lost")
+ }
+ if b.Link != &b.Link || b.N != 0 { t.Fatal("unexpected pointer or scalar") }
+ }
  func TestReset(t *testing.T){
  s:="hello"; p:=&s
  items:=List{"a","b"}; m:=map[int]string{1:"a"}
