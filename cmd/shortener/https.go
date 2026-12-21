@@ -9,20 +9,22 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
-	"net/http"
+
 	"time"
 )
 
-func serve(server *http.Server, secure bool) error {
-	if !secure {
-		return server.ListenAndServe()
+func serverTLS(certFile, keyFile string) (*tls.Config, error) {
+	var cert tls.Certificate
+	var err error
+	if certFile == "" && keyFile == "" {
+		cert, err = localCertificate()
+	} else {
+		cert, err = tls.LoadX509KeyPair(certFile, keyFile)
 	}
-	cert, err := localCertificate()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	server.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
-	return server.ListenAndServeTLS("", "")
+	return &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}, nil
 }
 
 // localCertificate creates an ephemeral certificate for local development.

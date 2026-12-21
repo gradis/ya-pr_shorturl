@@ -1,0 +1,12 @@
+{
+  "server_address": "localhost:8080",
+  "base_url": "",
+  "file_storage_path": "",
+  "database_dsn": "",
+  "audit_file": "",
+  "audit_url": "",
+  "auth_secret": "",
+  "enable_https": false,
+  "tls_cert_file": "",
+  "tls_key_file": ""
+}

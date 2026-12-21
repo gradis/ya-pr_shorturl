@@ -1,10 +1,11 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"log"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -28,81 +29,112 @@ type Config struct {
 	AuthSecret string `json:"auth_secret"`
 	// EnableHTTPS включает TLS.
 	EnableHTTPS bool `json:"enable_https"`
+	// TLSCertFile и TLSKeyFile указывают на пару PEM-файлов.
+	TLSCertFile string `json:"tls_cert_file"`
+	TLSKeyFile  string `json:"tls_key_file"`
 }
 
-// Parse читает конфигурацию приложения при запуске.
-func Parse() *Config {
-	cfg, err := parse(flag.CommandLine, os.Args[1:])
-	if err != nil {
-		log.Fatal(err)
-	}
-	return cfg
+// Parse читает настройки и возвращает ошибку до запуска сервера.
+func Parse() (*Config, error) {
+	return parse(flag.NewFlagSet("shortener", flag.ContinueOnError), os.Args[1:])
 }
 
 func parse(fs *flag.FlagSet, args []string) (*Config, error) {
-	cfg := Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", AuthSecret: "shortener-auth-secret"}
+	var cfg Config
+	cfg.ServerAddress = "localhost:8080"
 	var file string
 	fs.StringVar(&file, "c", "", "configuration file")
 	fs.StringVar(&file, "config", "", "configuration file")
-	fs.StringVar(&cfg.ServerAddress, "a", cfg.ServerAddress, "server address")
-	fs.StringVar(&cfg.BaseURL, "b", cfg.BaseURL, "base URL")
-	fs.StringVar(&cfg.FileStoragePath, "f", "", "file storage path")
-	fs.StringVar(&cfg.DatabaseDSN, "d", "", "database DSN")
-	fs.StringVar(&cfg.AuthSecret, "auth-secret", cfg.AuthSecret, "authentication cookie signing secret")
-	fs.StringVar(&cfg.AuditFile, "audit-file", "", "audit log file path")
-	fs.StringVar(&cfg.AuditURL, "audit-url", "", "audit receiver URL")
-	fs.BoolVar(&cfg.EnableHTTPS, "s", false, "enable HTTPS")
+	options := []struct {
+		name, env, usage string
+		target           *string
+	}{
+		{"a", "SERVER_ADDRESS", "server address", &cfg.ServerAddress},
+		{"b", "BASE_URL", "base URL", &cfg.BaseURL},
+		{"f", "FILE_STORAGE_PATH", "file storage path", &cfg.FileStoragePath},
+		{"d", "DATABASE_DSN", "database DSN", &cfg.DatabaseDSN},
+		{"auth-secret", "AUTH_SECRET", "cookie signing secret", &cfg.AuthSecret},
+		{"audit-file", "AUDIT_FILE", "audit log file", &cfg.AuditFile},
+		{"audit-url", "AUDIT_URL", "audit receiver URL", &cfg.AuditURL},
+		{"tls-cert", "TLS_CERT_FILE", "TLS certificate PEM", &cfg.TLSCertFile},
+		{"tls-key", "TLS_KEY_FILE", "TLS private key PEM", &cfg.TLSKeyFile},
+	}
+	for _, opt := range options {
+		fs.String(opt.name, *opt.target, opt.usage)
+	}
+	https := fs.Bool("s", false, "enable HTTPS")
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
-	values := map[string]string{}
-	fs.Visit(func(f *flag.Flag) { values[f.Name] = f.Value.String() })
-	_, short := values["c"]
-	_, long := values["config"]
-	if env, ok := lookupNonEmptyEnv("CONFIG"); ok && !short && !long {
-		file = env
+	explicit := map[string]string{}
+	fs.Visit(func(f *flag.Flag) { explicit[f.Name] = f.Value.String() })
+	_, short := explicit["c"]
+	_, long := explicit["config"]
+	if !short && !long {
+		file = os.Getenv("CONFIG")
 	}
 	if file != "" {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(data, &cfg); err != nil {
-			return nil, fmt.Errorf("parse %s: %w", file, err)
-		}
-
-	}
-	for k, target := range map[string]*string{
-		"SERVER_ADDRESS": &cfg.ServerAddress, "BASE_URL": &cfg.BaseURL,
-		"FILE_STORAGE_PATH": &cfg.FileStoragePath, "DATABASE_DSN": &cfg.DatabaseDSN,
-		"AUTH_SECRET": &cfg.AuthSecret, "AUDIT_FILE": &cfg.AuditFile, "AUDIT_URL": &cfg.AuditURL,
-	} {
-		if value, ok := lookupNonEmptyEnv(k); ok {
-			*target = value
+		if err := readJSON(file, &cfg); err != nil {
+			return nil, fmt.Errorf("config %s: %w", file, err)
 		}
 	}
-	_, httpsFlag := values["s"]
-	if value, ok := lookupNonEmptyEnv("ENABLE_HTTPS"); ok && !httpsFlag {
+	for _, opt := range options {
+		if value, ok := explicit[opt.name]; ok {
+			*opt.target = value
+		} else if value, ok := os.LookupEnv(opt.env); ok {
+			*opt.target = value
+		}
+	}
+	if _, ok := explicit["s"]; ok {
+		cfg.EnableHTTPS = *https
+	} else if value, ok := os.LookupEnv("ENABLE_HTTPS"); ok {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
 			return nil, fmt.Errorf("ENABLE_HTTPS: %w", err)
 		}
 		cfg.EnableHTTPS = enabled
 	}
-	// Explicit flags take precedence over environment and JSON, including false and empty strings.
-	for k, v := range values {
-		if err := fs.Set(k, v); err != nil {
-			return nil, err
+	if strings.TrimSpace(cfg.AuthSecret) == "" {
+		return nil, fmt.Errorf("AUTH_SECRET, -auth-secret or auth_secret must be non-empty")
+	}
+	if (cfg.TLSCertFile == "") != (cfg.TLSKeyFile == "") {
+		return nil, fmt.Errorf("tls_cert_file and tls_key_file must be set together")
+	}
+	if cfg.BaseURL == "" {
+		scheme := "http"
+		if cfg.EnableHTTPS {
+			scheme = "https"
 		}
+		cfg.BaseURL = scheme + "://localhost:8080"
 	}
 	return &cfg, nil
 }
 
-func lookupNonEmptyEnv(key string) (string, bool) {
-	value, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(value) == "" {
-		return "", false
+func readJSON(path string, cfg *Config) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
 	}
-
-	return value, true
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(cfg); err != nil {
+		return err
+	}
+	if err := dec.Decode(new(json.RawMessage)); err != io.EOF {
+		return fmt.Errorf("expected a single JSON object")
+	}
+	// Decoding null into a scalar silently retains its previous value.
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if fields == nil {
+		return fmt.Errorf("expected a JSON object")
+	}
+	for name, value := range fields {
+		if string(value) == "null" {
+			return fmt.Errorf("%s cannot be null", name)
+		}
+	}
+	return nil
 }

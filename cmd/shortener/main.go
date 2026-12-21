@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"os/signal"
 	"syscall"
@@ -25,23 +27,23 @@ func main() {
 		panic(err)
 	}
 
-	defer func() {
-		_ = logg.Sync()
-	}()
+	if err := run(logg); err != nil {
+		logg.Fatal("shortener failed", zap.Error(err))
+	}
+	_ = logg.Sync()
+}
 
-	cfg := config.Parse()
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT, syscall.SIGQUIT)
-	defer stop()
-
+func run(logg *zap.Logger) error {
+	cfg, err := config.Parse()
+	if err != nil {
+		return fmt.Errorf("configuration: %w", err)
+	}
 	storage, err := createStorage(
 		context.Background(),
 		*cfg,
 	)
 	if err != nil {
-		logg.Fatal(
-			"failed to initialize storage",
-			zap.Error(err),
-		)
+		return fmt.Errorf("initialize storage: %w", err)
 	}
 	defer storage.Close()
 
@@ -52,7 +54,7 @@ func main() {
 	if cfg.AuditFile != "" {
 		fileObserver, err := audit.NewFileObserver(cfg.AuditFile)
 		if err != nil {
-			logg.Fatal("failed to initialize file audit", zap.Error(err))
+			return fmt.Errorf("initialize file audit: %w", err)
 		}
 		defer func() {
 			if err := fileObserver.Close(); err != nil {
@@ -64,7 +66,7 @@ func main() {
 	if cfg.AuditURL != "" {
 		httpObserver, err := audit.NewHTTPObserver(cfg.AuditURL)
 		if err != nil {
-			logg.Fatal("failed to initialize HTTP audit", zap.Error(err))
+			return fmt.Errorf("initialize HTTP audit: %w", err)
 		}
 		observers = append(observers, httpObserver)
 	}
@@ -93,31 +95,47 @@ func main() {
 		c.String(http.StatusBadRequest, "bad request")
 	})
 
-	server := &http.Server{Addr: cfg.ServerAddress, Handler: router, ReadHeaderTimeout: 5 * time.Second}
-	if err := runServer(ctx, server, cfg.EnableHTTPS); err != nil {
-		logg.Fatal(
-			"failed to run HTTP server",
-			zap.String("server_address", cfg.ServerAddress),
-			zap.Error(err),
-		)
+	server := &http.Server{Addr: cfg.ServerAddress, Handler: router, ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	if cfg.EnableHTTPS {
+		server.TLSConfig, err = serverTLS(cfg.TLSCertFile, cfg.TLSKeyFile)
+		if err != nil {
+			return fmt.Errorf("configure TLS: %w", err)
+		}
 	}
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT, syscall.SIGQUIT)
+	defer stop()
+	return runServer(ctx, stop, server, listener, 10*time.Second)
 }
 
-// runServer drains active requests before the caller closes the delete queue and storage.
-func runServer(ctx context.Context, server *http.Server, secure bool) error {
+// runServer stops accepting requests and gives active handlers time to finish.
+func runServer(ctx context.Context, stop context.CancelFunc, server *http.Server, listener net.Listener, timeout time.Duration) error {
 	done := make(chan error, 1)
-	go func() { done <- serve(server, secure) }()
+	go func() {
+		if server.TLSConfig != nil {
+			done <- server.ServeTLS(listener, "", "")
+		} else {
+			done <- server.Serve(listener)
+		}
+	}()
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		if err := server.Shutdown(context.Background()); err != nil {
-			return err
-		}
-		err := <-done
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return err
+		stop()
 	}
+	shutdown, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	err := server.Shutdown(shutdown)
+	if err != nil {
+		err = errors.Join(err, server.Close())
+	}
+	if serveErr := <-done; !errors.Is(serveErr, http.ErrServerClosed) {
+		return errors.Join(err, serveErr)
+	}
+	return err
 }

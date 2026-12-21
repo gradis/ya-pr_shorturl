@@ -60,6 +60,9 @@ jobs:
         run: |
           go install golang.org/x/tools/cmd/goimports@latest
 
+      - name: Generate temporary cookie signing key
+        run: echo "AUTH_SECRET=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> "$GITHUB_ENV"
+
       - name: Build server binary
         run: |
           cd cmd/shortener
