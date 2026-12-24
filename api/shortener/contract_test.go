@@ -3,6 +3,12 @@ package shortener_test
 import (
 	"context"
 	"crypto/x509"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
 	pb "github.com/gradis/ya-pr_shorturl/api/shortener"
 	"github.com/gradis/ya-pr_shorturl/internal/handler"
 	"github.com/gradis/ya-pr_shorturl/internal/repository"
@@ -13,10 +19,6 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
-	"net/http"
-	"net/http/httptest"
-	"testing"
-	"time"
 )
 
 func TestWireRoundTrip(t *testing.T) {
@@ -83,7 +85,11 @@ func TestTLSClient(t *testing.T) {
 	if item.GetOriginalUrl() != in.GetUrl() || item.GetShortUrl() != out.GetResult() {
 		t.Fatal(item)
 	}
-	expand := &pb.URLExpandRequest{Id: item.ShortUrl[len("https://short/"):]}
+	id, ok := strings.CutPrefix(item.GetShortUrl(), "https://short/")
+	if !ok || id == "" {
+		t.Fatalf("invalid short URL %q", item.GetShortUrl())
+	}
+	expand := &pb.URLExpandRequest{Id: id}
 	result, err := c.ExpandURL(ctx, expand)
 	if err != nil || result.GetResult() != in.Url {
 		t.Fatalf("expand %s: %v", expand.GetId(), err)
