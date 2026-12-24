@@ -109,7 +109,9 @@ func run(logg *zap.Logger) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT, syscall.SIGQUIT)
 	defer stop()
-	return runServer(ctx, stop, server, listener, 10*time.Second)
+	// Allow the entire read and write budget plus time for Shutdown to observe idle connections.
+	shutdownTimeout := server.ReadTimeout + server.WriteTimeout + time.Second
+	return runServer(ctx, stop, server, listener, shutdownTimeout)
 }
 
 // runServer stops accepting requests and gives active handlers time to finish.
