@@ -13,6 +13,8 @@ import (
 
 // Config содержит настройки HTTP-сервера, хранилища, аутентификации и аудита.
 type Config struct {
+	// TrustedProxy задаёт CIDR непосредственного прокси для статистики.
+	TrustedProxy string `json:"trusted_proxy"`
 	// TrustedSubnet задаёт разрешённую подсеть для статистики.
 	TrustedSubnet string `json:"trusted_subnet"`
 	// ServerAddress — адрес прослушивания HTTP-сервера.
@@ -57,6 +59,7 @@ func parse(fs *flag.FlagSet, args []string) (*Config, error) {
 		{"d", "DATABASE_DSN", "database DSN", &cfg.DatabaseDSN},
 		{"auth-secret", "AUTH_SECRET", "cookie signing secret", &cfg.AuthSecret},
 		{"audit-file", "AUDIT_FILE", "audit log file", &cfg.AuditFile},
+		{"trusted-proxy", "TRUSTED_PROXY", "trusted reverse proxy CIDR", &cfg.TrustedProxy},
 		{"t", "TRUSTED_SUBNET", "trusted subnet CIDR", &cfg.TrustedSubnet},
 		{"audit-url", "AUDIT_URL", "audit receiver URL", &cfg.AuditURL},
 		{"tls-cert", "TLS_CERT_FILE", "TLS certificate PEM", &cfg.TLSCertFile},
