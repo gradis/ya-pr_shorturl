@@ -13,15 +13,18 @@ type StatsReader interface {
 	Stats(context.Context) (int, int, error)
 }
 
-// Stats requires a single X-Real-IP supplied by a trusted reverse proxy.
+// Stats requires a single X-Real-IP set by the deployment's reverse proxy.
+// A configured proxy subnet additionally restricts the immediate TCP peer.
 func Stats(reader StatsReader, subnet, proxySubnet string) gin.HandlerFunc {
 	clients, _ := netip.ParsePrefix(subnet)
 	proxies, _ := netip.ParsePrefix(proxySubnet)
 	return func(c *gin.Context) {
-		peer, err := netip.ParseAddrPort(c.Request.RemoteAddr)
-		if err != nil || !proxies.Contains(peer.Addr().Unmap()) {
-			c.AbortWithStatus(http.StatusForbidden)
-			return
+		if proxySubnet != "" {
+			peer, err := netip.ParseAddrPort(c.Request.RemoteAddr)
+			if err != nil || !proxies.Contains(peer.Addr().Unmap()) {
+				c.AbortWithStatus(http.StatusForbidden)
+				return
+			}
 		}
 		headers := c.Request.Header.Values("X-Real-IP")
 		if len(headers) != 1 {

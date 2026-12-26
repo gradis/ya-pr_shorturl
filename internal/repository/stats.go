@@ -29,6 +29,9 @@ func countStats(ctx context.Context, urls map[string]URLRecord) (int, int, error
 	}
 	users := make(map[string]struct{})
 	for _, record := range urls {
+		if err := ctx.Err(); err != nil {
+			return 0, 0, err
+		}
 		if record.UserID != "" {
 			users[record.UserID] = struct{}{}
 		}
