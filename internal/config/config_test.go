@@ -123,7 +123,7 @@ func TestConfigFile(t *testing.T) {
 
 func testEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"CONFIG", "SERVER_ADDRESS", "BASE_URL", "DATABASE_DSN", "ENABLE_HTTPS", "FILE_STORAGE_PATH", "AUDIT_URL", "AUDIT_FILE", "TLS_CERT_FILE", "TLS_KEY_FILE"} {
+	for _, key := range []string{"TRUSTED_SUBNET", "CONFIG", "SERVER_ADDRESS", "BASE_URL", "DATABASE_DSN", "ENABLE_HTTPS", "FILE_STORAGE_PATH", "AUDIT_URL", "AUDIT_FILE", "TLS_CERT_FILE", "TLS_KEY_FILE"} {
 		t.Setenv(key, "")
 		if err := os.Unsetenv(key); err != nil {
 			t.Fatal(err)
@@ -161,5 +161,27 @@ func TestValidation(t *testing.T) {
 	cfg, err := load("-s", "-tls-key=flag")
 	if err != nil || cfg.FileStoragePath != "" || cfg.BaseURL != "https://localhost:8080" || cfg.TLSCertFile != "env" || cfg.TLSKeyFile != "flag" {
 		t.Fatalf("invalid settings: %v", err)
+	}
+}
+
+func TestTrustedSubnet(t *testing.T) {
+	testEnv(t)
+	path := t.TempDir() + "/config.json"
+	if err := os.WriteFile(path, []byte(`{"trusted_subnet":"10.0.0.0/8"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CONFIG", path)
+	for _, tc := range []struct {
+		env  string
+		args []string
+		want string
+	}{{"unset", nil, "10.0.0.0/8"}, {"", nil, ""}, {"127.0.0.1/32", nil, "127.0.0.1/32"}, {"", []string{"-t", "::1/128"}, "::1/128"}, {"127.0.0.1/32", []string{"-t", "::1/128"}, "::1/128"}} {
+		if tc.env != "unset" {
+			t.Setenv("TRUSTED_SUBNET", tc.env)
+		}
+		cfg, err := parse(flag.NewFlagSet("test", flag.ContinueOnError), tc.args)
+		if err != nil || cfg.TrustedSubnet != tc.want {
+			t.Fatalf("expected %s, got %+v %v", tc.want, cfg, err)
+		}
 	}
 }

@@ -56,8 +56,10 @@ func Gzip() gin.HandlerFunc {
 }
 
 func (w *gzipResponseWriter) Write(data []byte) (int, error) {
-	if w.shouldCompress(data) {
+	if w.writer == nil && w.shouldCompress(data) {
 		w.enableGzip()
+	}
+	if w.writer != nil {
 		return w.writer.Write(data)
 	}
 
@@ -69,10 +71,6 @@ func (w *gzipResponseWriter) WriteString(s string) (int, error) {
 }
 
 func (w *gzipResponseWriter) shouldCompress(data []byte) bool {
-	if w.writer != nil {
-		return true
-	}
-
 	contentType := w.Header().Get("Content-Type")
 	if contentType == "" {
 		contentType = http.DetectContentType(data)
